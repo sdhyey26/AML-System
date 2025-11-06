@@ -1,0 +1,446 @@
+<div class="container-fluid py-4">
+  <!-- Page Header -->
+  <div class="page-header mb-4">
+    <div class="d-flex justify-content-between align-items-center">
+      <div>
+        <h2 class="mb-1">
+          <i class="fas fa-globe me-2 text-primary"></i>
+          <span class="fw-bold">Country Risk Management</span>
+        </h2>
+        <p class="text-muted mb-0">Manage country risk scores for AML compliance</p>
+      </div>
+      <button class="btn btn-primary btn-lg" (click)="openAddModal()">
+        <i class="fas fa-plus me-2"></i>Add Country
+      </button>
+    </div>
+  </div>
+
+  <!-- Stats Cards -->
+  <div class="row mb-4">
+    <div class="col-lg-3 col-md-6 mb-3">
+      <div class="stat-card-mini bg-danger-soft">
+        <div class="stat-icon-mini">
+          <i class="fas fa-exclamation-triangle"></i>
+        </div>
+        <div class="stat-content-mini">
+          <h4 class="mb-0">{{ getHighRiskCount() }}</h4>
+          <p class="mb-0 text-muted">High Risk</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-3 col-md-6 mb-3">
+      <div class="stat-card-mini bg-warning-soft">
+        <div class="stat-icon-mini">
+          <i class="fas fa-exclamation-circle"></i>
+        </div>
+        <div class="stat-content-mini">
+          <h4 class="mb-0">{{ getMediumRiskCount() }}</h4>
+          <p class="mb-0 text-muted">Medium Risk</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-3 col-md-6 mb-3">
+      <div class="stat-card-mini bg-success-soft">
+        <div class="stat-icon-mini">
+          <i class="fas fa-check-circle"></i>
+        </div>
+        <div class="stat-content-mini">
+          <h4 class="mb-0">{{ getLowRiskCount() }}</h4>
+          <p class="mb-0 text-muted">Low Risk</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-3 col-md-6 mb-3">
+      <div class="stat-card-mini bg-primary-soft">
+        <div class="stat-icon-mini">
+          <i class="fas fa-globe"></i>
+        </div>
+        <div class="stat-content-mini">
+          <h4 class="mb-0">{{ getTotalCount() }}</h4>
+          <p class="mb-0 text-muted">Total Countries</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Country Modal -->
+  <div class="modal fade" [class.show]="showCreateForm" [style.display]="showCreateForm ? 'block' : 'none'" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg">
+        <div class="modal-header bg-gradient-primary text-white border-0">
+          <h5 class="modal-title d-flex align-items-center">
+            <i class="fas fa-edit me-2"></i>
+            <span>Edit Country Risk Profile</span>
+          </h5>
+          <button type="button" class="btn-close btn-close-white" (click)="toggleCreateForm()"></button>
+        </div>
+        <div class="modal-body p-4">
+          <!-- Country Info Card -->
+          <div class="card mb-4 border-0 bg-light">
+            <div class="card-body">
+              <div class="row align-items-center">
+                <div class="col-md-8">
+                  <h6 class="text-muted mb-1">
+                    <i class="fas fa-globe me-2"></i>Country Information
+                  </h6>
+                  <h4 class="mb-0 text-primary">{{ editingCountry?.countryName }}</h4>
+                </div>
+                <div class="col-md-4 text-end">
+                  <span class="badge bg-primary fs-5 px-3 py-2">{{ editingCountry?.countryCode }}</span>
+                  <small class="d-block text-muted mt-1">Country Code</small>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <form [formGroup]="countryForm">
+            <!-- Risk Score Section -->
+            <div class="mb-4">
+              <label class="form-label fw-bold text-dark mb-3">
+                <i class="fas fa-tachometer-alt me-2 text-danger"></i>
+                Risk Score Assessment (0-100) *
+              </label>
+              
+              <div class="row align-items-center mb-3">
+                <div class="col-md-12">
+                  <input type="number" class="form-control form-control-lg text-center fw-bold" 
+                         formControlName="riskScore" min="0" max="100" 
+                         style="font-size: 1.5rem; border: 2px solid #dee2e6;" 
+                         placeholder="Enter risk score (0-100)" />
+                </div>
+              </div>
+              
+              <div class="text-center">
+                <span class="badge fs-6 px-4 py-2" 
+                      [class.bg-danger]="countryForm.get('riskScore')?.value >= 80"
+                      [class.bg-warning]="countryForm.get('riskScore')?.value >= 50 && countryForm.get('riskScore')?.value < 80"
+                      [class.bg-info]="countryForm.get('riskScore')?.value >= 20 && countryForm.get('riskScore')?.value < 50"
+                      [class.bg-success]="countryForm.get('riskScore')?.value < 20">
+                  <i class="fas fa-exclamation-triangle me-2" *ngIf="countryForm.get('riskScore')?.value >= 80"></i>
+                  <i class="fas fa-exclamation-circle me-2" *ngIf="countryForm.get('riskScore')?.value >= 50 && countryForm.get('riskScore')?.value < 80"></i>
+                  <i class="fas fa-info-circle me-2" *ngIf="countryForm.get('riskScore')?.value >= 20 && countryForm.get('riskScore')?.value < 50"></i>
+                  <i class="fas fa-check-circle me-2" *ngIf="countryForm.get('riskScore')?.value < 20"></i>
+                  {{ countryForm.get('riskScore')?.value >= 80 ? 'HIGH RISK' : 
+                     countryForm.get('riskScore')?.value >= 50 ? 'MEDIUM RISK' : 
+                     countryForm.get('riskScore')?.value >= 20 ? 'LOW RISK' : 'VERY LOW RISK' }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Notes Section -->
+            <div class="mb-3">
+              <label class="form-label fw-bold text-dark">
+                <i class="fas fa-sticky-note me-2 text-warning"></i>
+                Additional Notes
+              </label>
+              <textarea class="form-control" formControlName="notes" rows="4" 
+                        placeholder="Add compliance notes, risk factors, or other relevant information..."
+                        style="resize: none; border: 2px solid #dee2e6;"></textarea>
+              <small class="text-muted">
+                <i class="fas fa-info-circle me-1"></i>
+                Document any specific risk factors or compliance considerations
+              </small>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer border-0 bg-light">
+          <button type="button" class="btn btn-secondary px-4" (click)="toggleCreateForm()">
+            <i class="fas fa-times me-2"></i>Cancel
+          </button>
+          <button type="button" class="btn btn-primary px-4" (click)="onSaveCountry()" [disabled]="countryForm.invalid || savingCountry">
+            <span *ngIf="savingCountry" class="spinner-border spinner-border-sm me-2"></span>
+            <i *ngIf="!savingCountry" class="fas fa-save me-2"></i>
+            {{ savingCountry ? 'Updating...' : 'Update Risk Profile' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop fade" [class.show]="showCreateForm" *ngIf="showCreateForm"></div>
+
+  <!-- Add Country Modal -->
+  <div class="modal fade" [class.show]="showAddModal" [style.display]="showAddModal ? 'block' : 'none'" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg">
+        <div class="modal-body p-0">
+          <!-- Header Section -->
+          <!-- Header Section -->
+<div class="bg-gradient-success text-white p-3 rounded-top shadow-sm" 
+     style="background: linear-gradient(135deg, #198754, #28a745); border-bottom: 3px solid rgba(255, 255, 255, 0.3);">
+  <div class="d-flex align-items-center justify-content-between">
+    <div class="d-flex align-items-center">
+      <div class="bg-white bg-opacity-25 rounded-circle p-2 me-3"
+           style="width: 45px; height: 45px; display: flex; align-items: center; justify-content: center;">
+        <i class="fas fa-plus-circle text-white fs-5"></i>
+      </div>
+      <div>
+        <h5 class="mb-0 fw-bold text-white">Create New Country Risk Profile</h5>
+        <small class="text-light opacity-75">Select country and assign risk score for AML compliance</small>
+      </div>
+    </div>
+    <button type="button" class="btn-close btn-close-white" (click)="closeAddModal()"></button>
+  </div>
+</div>
+
+          
+          <!-- Form Section -->
+          <div class="p-3">
+          
+          <form [formGroup]="countryForm">
+            <!-- Country Selection -->
+            <div class="mb-3">
+              <label class="form-label fw-semibold text-dark mb-2">
+                <i class="fas fa-globe me-2 text-primary"></i>
+                Select Country *
+              </label>
+              <select class="form-select" (change)="onCountrySelect($event)" [value]="selectedCountryName">
+                <option value="" selected disabled>🌍 Choose a country from the list...</option>
+                <option *ngFor="let country of availableCountries" [value]="country.name">
+                  {{ country.name }} ({{ country.code }})
+                </option>
+              </select>
+              <div class="d-flex justify-content-between align-items-center mt-1">
+                <small class="text-muted">{{ availableCountries.length }} available</small>
+                <small class="text-muted">{{ 195 - availableCountries.length }} added</small>
+              </div>
+            </div>
+
+            <!-- Selected Country Display -->
+            <div class="alert alert-success mb-3 py-2" *ngIf="selectedCountryName">
+              <div class="d-flex align-items-center justify-content-between">
+                <div>
+                  <i class="fas fa-flag me-2"></i>
+                  <strong>{{ selectedCountryName }}</strong>
+                </div>
+                <span class="badge bg-success">{{ selectedCountryCode }}</span>
+              </div>
+            </div>
+
+            <!-- Risk Score -->
+            <div class="mb-3">
+              <label class="form-label fw-semibold text-dark mb-2">
+                <i class="fas fa-tachometer-alt me-2 text-danger"></i>
+                Risk Score (0-100) *
+              </label>
+              <input type="number" class="form-control text-center fw-bold" 
+                     formControlName="riskScore" min="0" max="100" 
+                     placeholder="Enter risk score" />
+              <div class="text-center mt-2">
+                <span class="badge px-3 py-1" 
+                      [class.bg-danger]="countryForm.get('riskScore')?.value >= 80"
+                      [class.bg-warning]="countryForm.get('riskScore')?.value >= 50 && countryForm.get('riskScore')?.value < 80"
+                      [class.bg-info]="countryForm.get('riskScore')?.value >= 20 && countryForm.get('riskScore')?.value < 50"
+                      [class.bg-success]="countryForm.get('riskScore')?.value < 20">
+                  {{ countryForm.get('riskScore')?.value >= 80 ? 'HIGH RISK' : 
+                     countryForm.get('riskScore')?.value >= 50 ? 'MEDIUM RISK' : 
+                     countryForm.get('riskScore')?.value >= 20 ? 'LOW RISK' : 'VERY LOW RISK' }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Notes -->
+            <div class="mb-2">
+              <label class="form-label fw-semibold text-dark mb-2">
+                <i class="fas fa-sticky-note me-2 text-warning"></i>
+                Notes (Optional)
+              </label>
+              <textarea class="form-control" formControlName="notes" rows="2" 
+                        placeholder="Add compliance notes or risk factors..."
+                        style="resize: none;"></textarea>
+            </div>
+          </form>
+          </div>
+        </div>
+        <div class="modal-footer border-top bg-light py-2">
+          <button type="button" class="btn btn-secondary" (click)="closeAddModal()">
+            <i class="fas fa-times me-2"></i>Cancel
+          </button>
+          <button type="button" class="btn btn-success" (click)="onAddCountry()" 
+                  [disabled]="!selectedCountryName || countryForm.invalid || savingCountry">
+            <span *ngIf="savingCountry" class="spinner-border spinner-border-sm me-2"></span>
+            <i *ngIf="!savingCountry" class="fas fa-plus me-2"></i>
+            {{ savingCountry ? 'Adding...' : 'Add Country' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop fade" [class.show]="showAddModal" *ngIf="showAddModal"></div>
+
+  <!-- Countries Table -->
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-gradient-primary text-white border-0">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <h5 class="mb-0">
+          <i class="fas fa-list me-2"></i>Country Risks
+          <span class="badge bg-white text-primary ms-2">{{ filteredCountries.length }}</span>
+        </h5>
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+          <!-- Search Box -->
+          <div class="search-box-mini">
+            <i class="fas fa-search"></i>
+            <input 
+              type="text" 
+              class="form-control form-control-sm" 
+              placeholder="Search countries..." 
+              [(ngModel)]="searchTerm"
+              (input)="filterCountries()"
+            />
+          </div>
+          <!-- Risk Level Filter -->
+          <div class="d-flex align-items-center gap-2">
+            <label class="mb-0 text-white fw-semibold small">Risk:</label>
+            <select class="form-select form-select-sm status-select" [(ngModel)]="riskLevelFilter" (change)="filterCountries()">
+              <option value="ALL">All</option>
+              <option value="HIGH">High</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="LOW">Low</option>
+              <option value="VERY_LOW">Very Low</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body p-0">
+      <div *ngIf="loading" class="text-center py-5">
+        <div class="spinner-border text-primary"></div>
+        <p class="mt-3 text-muted">Loading countries...</p>
+      </div>
+
+      <div class="table-responsive" *ngIf="!loading">
+        <table class="table table-hover align-middle mb-0 enhanced-table">
+          <thead class="table-light">
+            <tr>
+              <th class="text-center" style="width: 60px;">#</th>
+              <th (click)="sortBy('countryCode')" class="sortable"><i class="fas fa-flag me-2 text-primary"></i>Code <i class="fas fa-sort ms-1"></i></th>
+              <th (click)="sortBy('countryName')" class="sortable"><i class="fas fa-globe me-2 text-primary"></i>Country <i class="fas fa-sort ms-1"></i></th>
+              <th (click)="sortBy('riskScore')" class="sortable text-center"><i class="fas fa-tachometer-alt me-2 text-primary"></i>Risk Score <i class="fas fa-sort ms-1"></i></th>
+              <th class="text-center"><i class="fas fa-exclamation-triangle me-2 text-primary"></i>Risk Level</th>
+              <th><i class="fas fa-sticky-note me-2 text-primary"></i>Notes</th>
+              <th class="text-center" style="width: 150px;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let country of paginatedCountries; let i = index" class="table-row-hover">
+              <td class="text-center fw-bold text-muted">{{ (currentPage - 1) * pageSize + i + 1 }}</td>
+              <td><span class="badge bg-secondary">{{ country.countryCode }}</span></td>
+              <td><span class="fw-semibold">{{ country.countryName }}</span></td>
+              <td class="text-center"><span class="badge bg-dark">{{ country.riskScore }}</span></td>
+              <td class="text-center">
+                <span class="badge" [ngClass]="getRiskLevelBadgeClass(country.riskScore)">
+                  {{ getRiskLevel(country.riskScore) }}
+                </span>
+              </td>
+              <td><span class="text-muted small">{{ country.notes || '-' }}</span></td>
+              <td class="text-center">
+                <div class="btn-group btn-group-sm" role="group">
+                  <button class="btn btn-outline-primary" (click)="editCountry(country)" title="Edit Country Risk">
+                    <i class="fas fa-edit"></i>
+                  </button>
+                  <button class="btn btn-outline-danger" (click)="openDeleteModal(country)" title="Delete Country Risk">
+                    <i class="fas fa-trash"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      <div class="pagination-wrapper" *ngIf="!loading && filteredCountries.length > 0">
+        <div class="d-flex justify-content-between align-items-center px-4 py-3">
+          <div class="text-muted small">
+            Showing {{ (currentPage - 1) * pageSize + 1 }} to {{ Math.min(currentPage * pageSize, filteredCountries.length) }} of {{ filteredCountries.length }} entries
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <label class="small text-muted me-2">Rows per page:</label>
+            <select class="form-select form-select-sm page-size-select" [(ngModel)]="pageSize" (change)="onPageSizeChange()">
+              <option [value]="5">5</option>
+              <option [value]="10">10</option>
+              <option [value]="25">25</option>
+              <option [value]="50">50</option>
+            </select>
+          </div>
+          <nav>
+            <ul class="pagination pagination-sm mb-0">
+              <li class="page-item" [class.disabled]="currentPage === 1">
+                <a class="page-link" (click)="goToPage(1)" href="javascript:void(0)">
+                  <i class="fas fa-angle-double-left"></i>
+                </a>
+              </li>
+              <li class="page-item" [class.disabled]="currentPage === 1">
+                <a class="page-link" (click)="goToPage(currentPage - 1)" href="javascript:void(0)">
+                  <i class="fas fa-angle-left"></i>
+                </a>
+              </li>
+              <li class="page-item" *ngFor="let page of getPageNumbers()" [class.active]="page === currentPage">
+                <a class="page-link" (click)="goToPage(page)" href="javascript:void(0)">{{ page }}</a>
+              </li>
+              <li class="page-item" [class.disabled]="currentPage === totalPages">
+                <a class="page-link" (click)="goToPage(currentPage + 1)" href="javascript:void(0)">
+                  <i class="fas fa-angle-right"></i>
+                </a>
+              </li>
+              <li class="page-item" [class.disabled]="currentPage === totalPages">
+                <a class="page-link" (click)="goToPage(totalPages)" href="javascript:void(0)">
+                  <i class="fas fa-angle-double-right"></i>
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+      </div>
+
+      <div *ngIf="!loading && filteredCountries.length === 0" class="text-center py-5 empty-state">
+        <i class="fas fa-globe fa-4x mb-3 text-muted"></i>
+        <h5 class="text-muted">{{ searchTerm ? 'No countries found matching your search' : 'No country risk profiles found' }}</h5>
+        <p class="text-muted">{{ searchTerm ? 'Try adjusting your search criteria' : 'Add your first country risk profile!' }}</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal" [class.show]="showDeleteModal" [style.display]="showDeleteModal ? 'block' : 'none'" tabindex="-1" role="dialog">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title">
+          <i class="fas fa-exclamation-triangle me-2"></i>
+          Confirm Delete
+        </h5>
+        <button type="button" class="btn-close btn-close-white" (click)="closeDeleteModal()" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-3">Are you sure you want to delete the country risk profile for:</p>
+        <div class="alert alert-warning mb-3">
+          <div class="d-flex align-items-center">
+            <i class="fas fa-globe fa-2x me-3 text-warning"></i>
+            <div>
+              <strong class="d-block">{{ countryToDelete?.countryName }} ({{ countryToDelete?.countryCode }})</strong>
+              <span class="badge mt-1" [ngClass]="getRiskLevelBadgeClass(countryToDelete?.riskScore || 0)">
+                Risk Score: {{ countryToDelete?.riskScore }}
+              </span>
+            </div>
+          </div>
+        </div>
+        <p class="text-danger mb-0">
+          <i class="fas fa-info-circle me-1"></i>
+          <strong>This action cannot be undone.</strong> The country risk profile will be permanently removed from the system.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeDeleteModal()">
+          <i class="fas fa-times me-1"></i>Cancel
+        </button>
+        <button type="button" class="btn btn-danger" (click)="confirmDelete()">
+          <i class="fas fa-trash me-1"></i>Delete Country
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Modal Backdrop -->
+<div class="modal-backdrop fade" [class.show]="showDeleteModal" *ngIf="showDeleteModal"></div>
