@@ -1,7 +1,0 @@
-cloud_Name=dxelpi5xd
-CloudAPI=581489753361146
-CloudSecret=GF-VNL1ZdmU4Wm80y3XTFeFLlI0
-db_password=Dhyey1212
-db_username=root
-email=transectamlsystem@gmail.com
-email_password=rcoi vnhu gitw tfmc
