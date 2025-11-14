@@ -1,0 +1,656 @@
+<div class="container-fluid py-4">
+  <!-- Page Header -->
+  <div class="page-header mb-4">
+    <div class="d-flex justify-content-between align-items-center">
+      <div>
+        <h2 class="mb-1">
+          <i class="fas fa-gavel me-2 text-primary"></i>
+          <span class="fw-bold">Rules Management</span>
+        </h2>
+        <p class="text-muted mb-0">Create and manage AML compliance rules</p>
+      </div>
+      <button class="btn btn-primary btn-lg" (click)="toggleCreateForm()">
+        <i class="fas fa-{{ editingRule ? 'times' : 'plus' }} me-2"></i>{{ editingRule ? 'Cancel Edit' : 'Create Rule' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Stats Cards -->
+  <div class="row mb-4">
+    <div class="col-lg-3 col-md-6 mb-3">
+      <div class="stat-card-mini bg-danger-soft">
+        <div class="stat-icon-mini">
+          <i class="fas fa-ban"></i>
+        </div>
+        <div class="stat-content-mini">
+          <h4 class="mb-0">{{ getBlockRulesCount() }}</h4>
+          <p class="mb-0 text-muted">Block Rules</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-3 col-md-6 mb-3">
+      <div class="stat-card-mini bg-warning-soft">
+        <div class="stat-icon-mini">
+          <i class="fas fa-flag"></i>
+        </div>
+        <div class="stat-content-mini">
+          <h4 class="mb-0">{{ getFlagRulesCount() }}</h4>
+          <p class="mb-0 text-muted">Flag Rules</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-3 col-md-6 mb-3">
+      <div class="stat-card-mini bg-success-soft">
+        <div class="stat-icon-mini">
+          <i class="fas fa-check-circle"></i>
+        </div>
+        <div class="stat-content-mini">
+          <h4 class="mb-0">{{ getActiveRulesCount() }}</h4>
+          <p class="mb-0 text-muted">Active Rules</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-3 col-md-6 mb-3">
+      <div class="stat-card-mini bg-primary-soft">
+        <div class="stat-icon-mini">
+          <i class="fas fa-gavel"></i>
+        </div>
+        <div class="stat-content-mini">
+          <h4 class="mb-0">{{ getTotalRulesCount() }}</h4>
+          <p class="mb-0 text-muted">Total Rules</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create/Edit Rule Modal -->
+  <div class="modal fade" [class.show]="showCreateForm" [style.display]="showCreateForm ? 'block' : 'none'" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header bg-primary text-white border-0">
+          <h5 class="modal-title">
+            <i class="fas fa-{{ editingRule ? 'edit' : 'plus' }} me-2"></i>
+            {{ editingRule ? 'Edit Rule' : 'Create New Rule' }}
+          </h5>
+          <button type="button" class="btn-close btn-close-white" (click)="toggleCreateForm()"></button>
+        </div>
+        <div class="modal-body">
+      <form [formGroup]="ruleForm" (ngSubmit)="onSaveRule()">
+        <div class="row">
+          <div class="col-md-6 mb-3">
+            <label class="form-label">Rule Name *</label>
+            <input type="text" class="form-control" formControlName="name" placeholder="e.g., High Value Transaction" />
+          </div>
+          <div class="col-md-3 mb-3">
+            <label class="form-label">Priority *</label>
+            <input type="number" class="form-control" formControlName="priority" min="1" />
+          </div>
+          <div class="col-md-3 mb-3">
+            <label class="form-label">Risk Weight (0-100) *</label>
+            <input type="number" class="form-control" formControlName="riskWeight" min="0" max="100" />
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="col-md-6 mb-3">
+            <label class="form-label">Action *</label>
+            <select class="form-select" formControlName="action">
+              <option value="FLAG">Flag Transaction</option>
+              <option value="BLOCK">Block Transaction</option>
+            </select>
+          </div>
+          <div class="col-md-6 mb-3">
+            <label class="form-label">Status</label>
+            <div class="form-check form-switch mt-2">
+              <input class="form-check-input" type="checkbox" formControlName="active" id="activeSwitch">
+              <label class="form-check-label" for="activeSwitch">
+                {{ ruleForm.get('active')?.value ? 'Active' : 'Inactive' }}
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">Description *</label>
+          <textarea class="form-control" formControlName="description" rows="2" 
+                    placeholder="Describe when this rule should be triggered..."></textarea>
+        </div>
+
+        <!-- Conditions -->
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <label class="form-label mb-0 fw-semibold">Conditions</label>
+            <button type="button" class="btn btn-sm btn-outline-primary" (click)="addCondition()">
+              <i class="fas fa-plus me-1"></i>Add Condition
+            </button>
+          </div>
+
+          <!-- Conditions Container -->
+          <div class="conditions-container" *ngIf="conditions.length > 0">
+            <!-- Table Header -->
+            <div class="conditions-table-header">
+              <div>Condition Type</div>
+              <div>Field</div>
+              <div>Operator</div>
+              <div>Values</div>
+              <div>Active</div>
+              <div></div>
+            </div>
+
+            <!-- Condition Rows -->
+            <div formArrayName="conditions">
+              <div *ngFor="let condition of conditions.controls; let i = index" 
+                   [formGroupName]="i" 
+                   class="condition-row">
+                
+                <!-- Condition Type Row (Top) -->
+                <div style="padding: 1rem 1rem 0.5rem 1rem;">
+                  <div class="row g-2 align-items-center">
+                    <div class="col-md-6">
+                      <label class="form-label mb-1" style="font-size: 0.75rem; color: #6b7280;">Condition Type</label>
+                      <select class="form-select" formControlName="type" (change)="onConditionTypeChange(i)">
+                        <option *ngFor="let type of conditionTypes" [value]="type.value">{{ type.label }}</option>
+                      </select>
+                    </div>
+                    <div class="col-md-6 text-end">
+                      <label class="form-label mb-1" style="font-size: 0.75rem; color: #6b7280;">Active</label>
+                      <div class="d-flex align-items-center justify-content-end gap-3">
+                        <div class="form-check form-switch">
+                          <input class="form-check-input" type="checkbox" formControlName="active" [id]="'cond-active-' + i">
+                          <label class="form-check-label" [for]="'cond-active-' + i" style="font-size: 0.875rem;">
+                            {{ condition.get('active')?.value ? 'Active' : 'Inactive' }}
+                          </label>
+                        </div>
+                        <button type="button" class="btn btn-danger btn-sm" (click)="removeCondition(i)" title="Remove Condition">
+                          <i class="fas fa-trash"></i>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Values Row (Below) -->
+                <div style="padding: 0 1rem 1rem 1rem;">
+                  <div class="row g-2">
+                    <!-- Field (if needed) -->
+                    <div class="col-md-3" *ngIf="getConditionConfig(condition.get('type')?.value).needsField">
+                      <label class="form-label mb-1" style="font-size: 0.75rem; color: #6b7280;">Field</label>
+                      <select class="form-select form-select-sm" formControlName="field">
+                        <option *ngFor="let field of getConditionConfig(condition.get('type')?.value).fieldOptions" [value]="field">
+                          {{ field }}
+                        </option>
+                      </select>
+                    </div>
+
+                    <!-- Operator -->
+                    <div class="col-md-2">
+                      <label class="form-label mb-1" style="font-size: 0.75rem; color: #6b7280;">Operator</label>
+                      <select class="form-select form-select-sm" formControlName="operator">
+                        <option *ngFor="let op of getConditionConfig(condition.get('type')?.value).operators" [value]="op">
+                          {{ getOperatorLabel(condition.get('type')?.value, op) }}
+                        </option>
+                      </select>
+                    </div>
+
+                    <!-- Value - Simple (single input) -->
+                    <div [class]="getConditionConfig(condition.get('type')?.value).needsField ? 'col-md-7' : 'col-md-10'" 
+                         *ngIf="getConditionConfig(condition.get('type')?.value).valueType !== 'complex'">
+                      <label class="form-label mb-1" style="font-size: 0.75rem; color: #6b7280;">Value</label>
+                      <input 
+                        type="text" 
+                        class="form-control form-control-sm" 
+                        formControlName="value" 
+                        [placeholder]="getConditionConfig(condition.get('type')?.value).valuePlaceholder || 'Enter value'" 
+                      />
+                    </div>
+
+                    <!-- Value - Complex (multiple inputs) -->
+                    <div [class]="getConditionConfig(condition.get('type')?.value).needsField ? 'col-md-7' : 'col-md-10'" 
+                         *ngIf="getConditionConfig(condition.get('type')?.value).valueType === 'complex'">
+                      <label class="form-label mb-1" style="font-size: 0.75rem; color: #6b7280;">Values</label>
+                      <div class="row g-2">
+                        <div class="col" *ngFor="let fieldName of getConditionConfig(condition.get('type')?.value).valueFields; let idx = index">
+                          <!-- Dropdown for transaction type fields -->
+                          <select 
+                            *ngIf="getConditionConfig(condition.get('type')?.value).valueFieldTypes && 
+                                   getConditionConfig(condition.get('type')?.value).valueFieldTypes[idx] === 'dropdown'"
+                            class="form-select form-select-sm"
+                            [formControlName]="'valueField' + (idx + 1)"
+                            (change)="onValueFieldChange(i)">
+                            <option value="">Select...</option>
+                            <option value="DEPOSIT">DEPOSIT</option>
+                            <option value="TRANSFER">TRANSFER</option>
+                            <option value="WITHDRAWAL">WITHDRAWAL</option>
+                            <option value="ANY">ANY</option>
+                            <option value="DEPOSIT,TRANSFER">DEPOSIT,TRANSFER</option>
+                            <option value="DEPOSIT,WITHDRAWAL">DEPOSIT,WITHDRAWAL</option>
+                            <option value="TRANSFER,WITHDRAWAL">TRANSFER,WITHDRAWAL</option>
+                          </select>
+                          
+                          <!-- Regular input for other fields -->
+                          <input 
+                            *ngIf="!getConditionConfig(condition.get('type')?.value).valueFieldTypes || 
+                                   getConditionConfig(condition.get('type')?.value).valueFieldTypes[idx] !== 'dropdown'"
+                            type="text" 
+                            class="form-control form-control-sm" 
+                            [formControlName]="'valueField' + (idx + 1)"
+                            [placeholder]="fieldName"
+                            (input)="onValueFieldChange(i)"
+                          />
+                          <small class="text-muted d-block mt-1" style="font-size: 0.7rem;">{{ fieldName }}</small>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Help Text -->
+                <div *ngIf="getConditionConfig(condition.get('type')?.value).valueType === 'complex'" 
+                     style="padding: 0.75rem 1rem; background: #eff6ff; border-top: 1px solid #bfdbfe;">
+                  <div class="d-flex align-items-start">
+                    <i class="fas fa-info-circle text-primary me-2 mt-1" style="font-size: 0.875rem;"></i>
+                    <div style="font-size: 0.8125rem; color: #1e40af;">
+                      <strong>{{ getConditionConfig(condition.get('type')?.value).description }}</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div *ngIf="conditions.length === 0" class="text-muted text-center py-3 border rounded">
+            No conditions added. Click "Add Condition" to create rule conditions.
+          </div>
+
+          <!-- Condition Value Format Guide -->
+          <div class="alert alert-info mt-3" *ngIf="conditions.length > 0">
+            <h6 class="alert-heading"><i class="fas fa-info-circle me-2"></i>Value Format Guide</h6>
+            <small>
+              <div class="row">
+                <div class="col-md-6">
+                  <ul class="mb-0 small">
+                    <li><strong>AMOUNT:</strong> Numeric value (e.g., <code>10000</code>)</li>
+                    <li><strong>COUNTRY_RISK:</strong> Risk score 0-10 (e.g., <code>7</code>)</li>
+                    <li><strong>NLP_SCORE:</strong> Score 0.0-1.0 (e.g., <code>0.8</code>)</li>
+                    <li><strong>KEYWORD_MATCH:</strong> Keyword text (e.g., <code>cash</code>, <code>bitcoin</code>)</li>
+                    <li><strong>PAST_TRANSACTIONS:</strong> <code>lookbackDays|threshold</code> (e.g., <code>30|10</code> or <code>7|50000</code>)</li>
+                    <li><strong>VELOCITY:</strong> <code>minAmount|minCount|windowHours|type</code> (e.g., <code>100000|3|24|DEPOSIT</code>)</li>
+                  </ul>
+                </div>
+                <div class="col-md-6">
+                  <ul class="mb-0 small">
+                    <li><strong>STRUCTURING:</strong> <code>maxSingle|maxSum|windowHours|types</code> (e.g., <code>50000|300000|24|DEPOSIT</code>)</li>
+                    <li><strong>BEHAVIORAL_DEVIATION:</strong> <code>lookbackDays|percentile</code> (e.g., <code>90|95</code>)</li>
+                    <li><strong>AMOUNT_BALANCE_RATIO:</strong> Decimal ratio (e.g., <code>0.8</code> for 80%)</li>
+                    <li><strong>DAILY_TOTAL:</strong> <code>threshold|windowHours|types</code> (e.g., <code>500000|24|ANY</code>)</li>
+                    <li><strong>NEW_COUNTERPARTY:</strong> <code>lookbackDays|minAmount|types</code> (e.g., <code>30|50000|TRANSFER</code>)</li>
+                    <li><strong>PATTERN_DEPOSIT_WITHDRAW:</strong> <code>requiredPairs|multiplier</code> (e.g., <code>3|1.0</code>)</li>
+                  </ul>
+                </div>
+              </div>
+              <hr class="my-2">
+              <p class="mb-0"><strong>Transaction Types:</strong> Use <code>DEPOSIT</code>, <code>TRANSFER</code>, <code>WITHDRAWAL</code>, <code>ANY</code>, or comma-separated (e.g., <code>DEPOSIT,TRANSFER</code>)</p>
+            </small>
+          </div>
+        </div>
+
+      </form>
+        </div>
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-secondary" (click)="toggleCreateForm()">
+            <i class="fas fa-times me-2"></i>Cancel
+          </button>
+          <button type="button" class="btn btn-primary" (click)="onSaveRule()" [disabled]="ruleForm.invalid || savingRule">
+            <span *ngIf="savingRule" class="spinner-border spinner-border-sm me-2"></span>
+            <i *ngIf="!savingRule" class="fas fa-{{ editingRule ? 'save' : 'plus' }} me-2"></i>
+            {{ savingRule ? 'Saving...' : (editingRule ? 'Update Rule' : 'Create Rule') }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop fade" [class.show]="showCreateForm" *ngIf="showCreateForm"></div>
+
+  <!-- Rules Table -->
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-gradient-primary text-white border-0">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <h5 class="mb-0">
+          <i class="fas fa-list me-2"></i>Rules List
+          <span class="badge bg-white text-primary ms-2">{{ filteredRules.length }}</span>
+        </h5>
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+          <!-- Search Box -->
+          <div class="search-box-mini">
+            <i class="fas fa-search"></i>
+            <input 
+              type="text" 
+              class="form-control form-control-sm" 
+              placeholder="Search rules..." 
+              [(ngModel)]="searchTerm"
+              (input)="filterRules()"
+            />
+          </div>
+          <!-- Action Filter -->
+          <div class="d-flex align-items-center gap-2">
+            <label class="mb-0 text-white fw-semibold small">Action:</label>
+            <select class="form-select form-select-sm status-select" [(ngModel)]="actionFilter" (change)="filterRules()">
+              <option value="ALL">All</option>
+              <option value="BLOCK">Block</option>
+              <option value="FLAG">Flag</option>
+              <option value="REVIEW">Review</option>
+            </select>
+          </div>
+          <!-- Status Filter -->
+          <div class="d-flex align-items-center gap-2">
+            <label class="mb-0 text-white fw-semibold small">Status:</label>
+            <select class="form-select form-select-sm status-select" [(ngModel)]="statusFilter" (change)="filterRules()">
+              <option value="ALL">All</option>
+              <option value="ACTIVE">Active</option>
+              <option value="INACTIVE">Inactive</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body p-0">
+      <div *ngIf="loading" class="text-center py-5">
+        <div class="spinner-border text-primary"></div>
+        <p class="mt-3 text-muted">Loading rules...</p>
+      </div>
+
+      <div class="table-responsive" *ngIf="!loading">
+        <table class="table table-hover modern-table mb-0">
+          <thead>
+            <tr>
+              <th (click)="sortBy('id')" class="sortable">
+                ID <i class="fas fa-sort ms-1"></i>
+              </th>
+              <th (click)="sortBy('name')" class="sortable">
+                Name <i class="fas fa-sort ms-1"></i>
+              </th>
+              <th>Description</th>
+              <th (click)="sortBy('priority')" class="sortable text-center">
+                Priority <i class="fas fa-sort ms-1"></i>
+              </th>
+              <th class="text-center">Action</th>
+              <th (click)="sortBy('riskWeight')" class="sortable text-center">
+                Risk Weight <i class="fas fa-sort ms-1"></i>
+              </th>
+              <th class="text-center">Conditions</th>
+              <th class="text-center">Status</th>
+              <th class="text-center">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let rule of paginatedRules; let i = index" class="table-row">
+              <td class="fw-medium">{{ rule.id }}</td>
+              <td><strong class="rule-name">{{ rule.name }}</strong></td>
+              <td class="text-muted">{{ rule.description }}</td>
+              <td class="text-center">
+                <span class="badge priority-badge">{{ rule.priority }}</span>
+              </td>
+              <td class="text-center">
+                <span class="badge action-badge" [ngClass]="getActionBadgeClass(rule.action)">
+                  {{ rule.action }}
+                </span>
+              </td>
+              <td class="text-center">
+                <span class="badge risk-badge" [ngClass]="getRiskBadgeClass(rule.riskWeight)">
+                  {{ rule.riskWeight }}
+                </span>
+              </td>
+              <td class="text-center">
+                <span class="badge bg-primary text-white" 
+                      [class.bg-secondary]="!rule.conditions || rule.conditions.length === 0"
+                      [title]="rule.conditions && rule.conditions.length > 0 ? 'Click to view conditions' : 'No conditions'"
+                      [style.cursor]="rule.conditions && rule.conditions.length > 0 ? 'pointer' : 'default'"
+                      (click)="rule.conditions && rule.conditions.length > 0 && viewConditions(rule)">
+                  {{ rule.conditions ? rule.conditions.length : 0 }} 
+                  <i class="fas fa-eye ms-1" *ngIf="rule.conditions && rule.conditions.length > 0"></i>
+                </span>
+              </td>
+              <td class="text-center">
+                <div class="form-check form-switch d-inline-block">
+                  <input class="form-check-input status-switch" type="checkbox" [checked]="rule.active" 
+                         (change)="toggleRuleStatus(rule)" [id]="'rule-' + rule.id">
+                  <label class="form-check-label ms-1 small" [for]="'rule-' + rule.id">
+                    {{ rule.active ? 'Active' : 'Inactive' }}
+                  </label>
+                </div>
+              </td>
+              <td class="text-center">
+                <div class="btn-group btn-group-sm action-buttons">
+                  <button class="btn btn-sm btn-outline-primary" (click)="editRule(rule)" title="Edit Rule">
+                    <i class="fas fa-edit"></i>
+                  </button>
+                  <button class="btn btn-sm btn-outline-danger" (click)="deleteRule(rule)" title="Delete Rule">
+                    <i class="fas fa-trash"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      <div class="pagination-wrapper" *ngIf="!loading && filteredRules.length > 0">
+        <div class="d-flex justify-content-between align-items-center px-4 py-3">
+          <div class="text-muted small">
+            Showing {{ (currentPage - 1) * pageSize + 1 }} to {{ Math.min(currentPage * pageSize, filteredRules.length) }} of {{ filteredRules.length }} entries
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <label class="small text-muted me-2">Rows per page:</label>
+            <select class="form-select form-select-sm page-size-select" [(ngModel)]="pageSize" (change)="onPageSizeChange()">
+              <option [value]="5">5</option>
+              <option [value]="10">10</option>
+              <option [value]="25">25</option>
+              <option [value]="50">50</option>
+            </select>
+          </div>
+          <nav>
+            <ul class="pagination pagination-sm mb-0">
+              <li class="page-item" [class.disabled]="currentPage === 1">
+                <a class="page-link" (click)="goToPage(1)" href="javascript:void(0)">
+                  <i class="fas fa-angle-double-left"></i>
+                </a>
+              </li>
+              <li class="page-item" [class.disabled]="currentPage === 1">
+                <a class="page-link" (click)="goToPage(currentPage - 1)" href="javascript:void(0)">
+                  <i class="fas fa-angle-left"></i>
+                </a>
+              </li>
+              <li class="page-item" *ngFor="let page of getPageNumbers()" [class.active]="page === currentPage">
+                <a class="page-link" (click)="goToPage(page)" href="javascript:void(0)">{{ page }}</a>
+              </li>
+              <li class="page-item" [class.disabled]="currentPage === totalPages">
+                <a class="page-link" (click)="goToPage(currentPage + 1)" href="javascript:void(0)">
+                  <i class="fas fa-angle-right"></i>
+                </a>
+              </li>
+              <li class="page-item" [class.disabled]="currentPage === totalPages">
+                <a class="page-link" (click)="goToPage(totalPages)" href="javascript:void(0)">
+                  <i class="fas fa-angle-double-right"></i>
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+      </div>
+
+      <div *ngIf="!loading && filteredRules.length === 0" class="text-center py-5 empty-state">
+        <i class="fas fa-gavel fa-4x mb-3 text-muted"></i>
+        <h5 class="text-muted">{{ searchTerm ? 'No rules found matching your search' : 'No rules found' }}</h5>
+        <p class="text-muted">{{ searchTerm ? 'Try adjusting your search criteria' : 'Create your first compliance rule!' }}</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal" [class.show]="showDeleteModal" [style.display]="showDeleteModal ? 'block' : 'none'" tabindex="-1" role="dialog">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title">
+          <i class="fas fa-exclamation-triangle me-2"></i>
+          Confirm Delete
+        </h5>
+        <button type="button" class="btn-close btn-close-white" (click)="closeDeleteModal()" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-3">Are you sure you want to delete the rule:</p>
+        <div class="alert alert-warning mb-3">
+          <strong><i class="fas fa-gavel me-2"></i>{{ ruleToDelete?.name }}</strong>
+          <p class="mb-0 mt-2 small text-muted">{{ ruleToDelete?.description }}</p>
+        </div>
+        <p class="text-danger mb-0">
+          <i class="fas fa-info-circle me-1"></i>
+          <strong>This action cannot be undone.</strong> All conditions associated with this rule will also be deleted.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeDeleteModal()">
+          <i class="fas fa-times me-1"></i>Cancel
+        </button>
+        <button type="button" class="btn btn-danger" (click)="confirmDelete()">
+          <i class="fas fa-trash me-1"></i>Delete Rule
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Backdrop -->
+<div class="modal-backdrop fade" [class.show]="showDeleteModal" *ngIf="showDeleteModal"></div>
+
+<!-- View Conditions Modal -->
+<div class="modal" [class.show]="showConditionsModal" [style.display]="showConditionsModal ? 'block' : 'none'" tabindex="-1" role="dialog">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-gradient-primary text-white border-0">
+        <h5 class="modal-title">
+          <i class="fas fa-list-check me-2"></i>
+          Rule Conditions
+        </h5>
+        <button type="button" class="btn-close btn-close-white" (click)="closeConditionsModal()" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <!-- Loading State -->
+        <div *ngIf="loadingConditions" class="text-center py-5">
+          <div class="spinner-border text-primary mb-3"></div>
+          <p class="text-muted">Loading conditions...</p>
+        </div>
+
+        <!-- Rule Details -->
+        <div *ngIf="!loadingConditions && selectedRuleForConditions">
+          <!-- Rule Info Card -->
+          <div class="card mb-4 border-0 bg-light">
+            <div class="card-body">
+              <h5 class="card-title mb-3">
+                <i class="fas fa-gavel text-primary me-2"></i>
+                {{ selectedRuleForConditions.name }}
+              </h5>
+              <p class="card-text text-muted mb-3">{{ selectedRuleForConditions.description }}</p>
+              <div class="row g-3">
+                <div class="col-md-3">
+                  <small class="text-muted d-block">Priority</small>
+                  <span class="badge priority-badge fs-6">{{ selectedRuleForConditions.priority }}</span>
+                </div>
+                <div class="col-md-3">
+                  <small class="text-muted d-block">Action</small>
+                  <span class="badge action-badge fs-6" [ngClass]="getActionBadgeClass(selectedRuleForConditions.action)">
+                    {{ selectedRuleForConditions.action }}
+                  </span>
+                </div>
+                <div class="col-md-3">
+                  <small class="text-muted d-block">Risk Weight</small>
+                  <span class="badge risk-badge fs-6" [ngClass]="getRiskBadgeClass(selectedRuleForConditions.riskWeight)">
+                    {{ selectedRuleForConditions.riskWeight }}
+                  </span>
+                </div>
+                <div class="col-md-3">
+                  <small class="text-muted d-block">Status</small>
+                  <span class="badge fs-6" [class.bg-success]="selectedRuleForConditions.active" [class.bg-secondary]="!selectedRuleForConditions.active">
+                    {{ selectedRuleForConditions.active ? 'Active' : 'Inactive' }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Conditions List -->
+          <div class="mb-3">
+            <h6 class="mb-3">
+              <i class="fas fa-filter me-2 text-primary"></i>
+              Conditions ({{ selectedRuleForConditions.conditions.length || 0 }})
+            </h6>
+
+            <div *ngIf="!selectedRuleForConditions.conditions || selectedRuleForConditions.conditions.length === 0" 
+                 class="alert alert-info">
+              <i class="fas fa-info-circle me-2"></i>
+              No conditions defined for this rule.
+            </div>
+
+            <div *ngIf="selectedRuleForConditions.conditions && selectedRuleForConditions.conditions.length > 0">
+              <div *ngFor="let condition of selectedRuleForConditions.conditions; let i = index" 
+                   class="card mb-3 border"
+                   [class.border-success]="condition.active"
+                   [class.border-secondary]="!condition.active">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h6 class="mb-0">
+                      <span class="badge bg-info me-2">{{ i + 1 }}</span>
+                      {{ getConditionTypeLabel(condition.type) }}
+                    </h6>
+                    <span class="badge" 
+                          [class.bg-success]="condition.active" 
+                          [class.bg-secondary]="!condition.active">
+                      {{ condition.active ? 'Active' : 'Inactive' }}
+                    </span>
+                  </div>
+
+                  <div class="row g-2 mt-2">
+                    <div class="col-md-4" *ngIf="condition.field">
+                      <small class="text-muted d-block">Field</small>
+                      <code class="d-block">{{ condition.field }}</code>
+                    </div>
+                    <div class="col-md-4">
+                      <small class="text-muted d-block">Operator</small>
+                      <code class="d-block">{{ getOperatorLabel(condition.type, condition.operator) }}</code>
+                    </div>
+                    <div [class]="condition.field ? 'col-md-4' : 'col-md-8'">
+                      <small class="text-muted d-block">Value</small>
+                      <code class="d-block">{{ formatConditionValue(condition) }}</code>
+                    </div>
+                  </div>
+
+                  <!-- Condition Description -->
+                  <div class="mt-3 p-2 bg-light rounded" *ngIf="getConditionConfig(condition.type).description">
+                    <small class="text-muted">
+                      <i class="fas fa-info-circle me-1"></i>
+                      {{ getConditionConfig(condition.type).description }}
+                    </small>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-0">
+        <button type="button" class="btn btn-secondary" (click)="closeConditionsModal()">
+          <i class="fas fa-times me-2"></i>Close
+        </button>
+        <button type="button" class="btn btn-primary" (click)="editRule(selectedRuleForConditions!); closeConditionsModal()" 
+                *ngIf="selectedRuleForConditions">
+          <i class="fas fa-edit me-2"></i>Edit Rule
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Conditions Modal Backdrop -->
+<div class="modal-backdrop fade" [class.show]="showConditionsModal" *ngIf="showConditionsModal"></div>
